@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yare! Cafe — Sistem Kasir & Gudang</title>
+
+  <!-- TailwindCSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Playfair Display + DM Sans -->
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+
+  <!-- Chart.js untuk grafik dashboard -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <script>
+    // Konfigurasi Tailwind custom
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Playfair Display', 'serif'],
+            body: ['DM Sans', 'sans-serif'],
+          },
+          colors: {
+            cafe: {
+              50:  '#fdf8f0',
+              100: '#faefd9',
+              200: '#f3d9a4',
+              300: '#ebbf6a',
+              400: '#e2a03a',
+              500: '#d4851d',
+              600: '#bc6915',
+              700: '#9c4f14',
+              800: '#7d3f17',
+              900: '#673515',
+            },
+            espresso: '#2c1a0e',
+            cream:    '#fdf6ec',
+          },
+          animation: {
+            'fade-in':   'fadeIn 0.4s ease-out',
+            'slide-up':  'slideUp 0.35s ease-out',
+            'pulse-dot': 'pulseDot 2s infinite',
+          },
+          keyframes: {
+            fadeIn:   { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+            slideUp:  { '0%': { opacity: 0, transform: 'translateY(16px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
+            pulseDot: { '0%,100%': { transform: 'scale(1)' }, '50%': { transform: 'scale(1.4)' } },
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* ===== Base Style ===== */
+    body { font-family: 'DM Sans', sans-serif; }
+    h1,h2,.font-display { font-family: 'Playfair Display', serif; }
+
+    /* Scrollbar kustom */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f1f1; }
+    ::-webkit-scrollbar-thumb { background: #d4851d; border-radius: 3px; }
+    .dark ::-webkit-scrollbar-track { background: #1e1210; }
+
+    /* Sidebar transition */
+    #sidebar { transition: transform 0.3s ease; }
+
+    /* Page animasi masuk */
+    .page { display: none; }
+    .page.active { display: block; animation: slideUp 0.35s ease-out; }
+
+    /* Card hover */
+    .card-hover { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
+
+    /* Badge stok rendah */
+    .badge-low { animation: pulseDot 2s infinite; }
+
+    /* Toast */
+    #toast { transition: all 0.3s ease; }
+
+    /* Dark mode bg */
+    .dark body { background-color: #1a0f08; color: #f5ede4; }
+    .dark .bg-white { background-color: #2a1810 !important; }
+    .dark .bg-cream { background-color: #1a0f08 !important; }
+    .dark .text-gray-700 { color: #d4b896 !important; }
+    .dark .border-gray-200 { border-color: #3d2519 !important; }
+    .dark .bg-gray-50 { background-color: #221309 !important; }
+    .dark .bg-gray-100 { background-color: #2f1a0d !important; }
+    .dark input, .dark select, .dark textarea {
+      background-color: #2a1810 !important;
+      border-color: #4a2c1a !important;
+      color: #f5ede4 !important;
+    }
+    .dark table thead { background-color: #2f1a0d !important; }
+    .dark table tbody tr:hover { background-color: #351e0f !important; }
+  </style>
+</head>
+
+<body class="bg-cream min-h-screen">
+
+<!-- ============================================================
+     HALAMAN LOGIN
+     ============================================================ -->
+<div id="loginPage" class="min-h-screen flex items-center justify-center p-4"
+     style="background: linear-gradient(135deg, #2c1a0e 0%, #7d3f17 50%, #d4851d 100%)">
+
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in">
+    <!-- Header login -->
+    <div class="bg-espresso p-8 text-center">
+      <div class="inline-flex items-center justify-center w-16 h-16 bg-cafe-400 rounded-full mb-4">
+        <span class="text-3xl">☕</span>
+      </div>
+      <h1 class="font-display text-3xl text-white">Yare! Cafe</h1>
+      <p class="text-cafe-300 text-sm mt-1">Sistem Kasir & Manajemen Gudang</p>
+      <p class="text-cafe-400 text-xs mt-1">Bintaro</p>
+    </div>
+
+    <!-- Form login -->
+    <div class="p-8">
+      <div id="loginError" class="hidden bg-red-50 text-red-600 text-sm p-3 rounded-lg mb-4 border border-red-200"></div>
+
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+        <input id="loginUsername" type="text" placeholder="Masukkan username"
+          class="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cafe-400 focus:border-transparent transition"
+          onkeydown="if(event.key==='Enter') doLogin()" />
+      </div>
+      <div class="mb-6">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+        <input id="loginPassword" type="password" placeholder="Masukkan password"
+          class="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cafe-400 focus:border-transparent transition"
+          onkeydown="if(event.key==='Enter') doLogin()" />
+      </div>
+
+      <button onclick="doLogin()"
+        class="w-full bg-cafe-600 hover:bg-cafe-700 text-white font-semibold py-3 rounded-lg transition flex items-center justify-center gap-2">
+        <span id="loginBtnText">Masuk</span>
+      </button>
+
+      <!-- Info akun demo -->
+      <div class="mt-6 p-4 bg-cafe-50 rounded-lg text-xs text-cafe-700 space-y-1">
+        <p class="font-semibold text-cafe-800 mb-2">🔑 Akun Demo:</p>
+        <p>admin / admin123 — Akses penuh</p>
+        <p>gudang / gudang123 — Manajemen stok</p>
+        <p>kasir / kasir123 — Transaksi penjualan</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     LAYOUT UTAMA (tersembunyi sampai login)
+     ============================================================ -->
+<div id="mainApp" class="hidden min-h-screen flex">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar" class="w-64 bg-espresso text-white flex flex-col fixed inset-y-0 left-0 z-30 shadow-xl">
+    <!-- Logo -->
+    <div class="p-6 border-b border-white/10">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-cafe-400 rounded-full flex items-center justify-center text-xl">☕</div>
+        <div>
+          <h2 class="font-display text-lg text-white leading-tight">Yare! Cafe</h2>
+          <p class="text-cafe-400 text-xs">Bintaro</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Info User -->
+    <div class="p-4 border-b border-white/10">
+      <div class="bg-white/10 rounded-lg p-3">
+        <p id="sidebarNama" class="text-white text-sm font-medium"></p>
+        <p id="sidebarRole" class="text-cafe-300 text-xs capitalize"></p>
+      </div>
+    </div>
+
+    <!-- Menu Navigasi -->
+    <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+      <!-- Admin & semua role -->
+      <button onclick="navigateTo('dashboard')"
+        class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-white/10 transition text-left"
+        data-page="dashboard">
+        <i data-lucide="layout-dashboard" class="w-4 h-4 text-cafe-400"></i>
+        <span>Dashboard</span>
+      </button>
+
+      <!-- Kasir -->
+      <div id="navKasir">
+        <p class="text-cafe-500 text-xs uppercase font-medium px-3 py-2 mt-2">Kasir</p>
+        <button onclick="navigateTo('kasir')"
+          class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-white/10 transition text-left"
+          data-page="kasir">
+          <i data-lucide="shopping-cart" class="w-4 h-4 text-cafe-400"></i>
+          <span>Transaksi Baru</span>
+        </button>
+        <button onclick="navigateTo('riwayat')"
+          class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-white/10 transition text-left"
+          data-page="riwayat">
+          <i data-lucide="receipt" class="w-4 h-4 text-cafe-400"></i>
+          <span>Riwayat Transaksi</span>
+        </button>
+      </div>
+
+      <!-- Gudang -->
+      <div id="navGudang">
+        <p class="text-cafe-500 text-xs uppercase font-medium px-3 py-2 mt-2">Gudang</p>
+        <button onclick="navigateTo('bahan')"
+          class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-white/10 transition text-left"
+          data-page="bahan">
+          <i data-lucide="package" class="w-4 h-4 text-cafe-400"></i>
+          <span>Bahan Baku</span>
+        </button>
+        <button onclick="navigateTo('stokmasuk')"
+          class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-white/10 transition text-left"
+          data-page="stokmasuk">
+          <i data-lucide="package-plus" class="w-4 h-4 text-cafe-400"></i>
+          <span>Stok Masuk</span>
+        </button>
+        <button onclick="navigateTo('opname')"
+          class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-white/10 transition text-left"
+          data-page="opname">
+          <i data-lucide="clipboard-list" class="w-4 h-4 text-cafe-400"></i>
+          <span>Stock Opname</span>
+        </button>
+      </div>
+
+      <!-- Admin only -->
+      <div id="navAdmin">
+        <p class="text-cafe-500 text-xs uppercase font-medium px-3 py-2 mt-2">Admin</p>
+        <button onclick="navigateTo('menu')"
+          class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-white/10 transition text-left"
+          data-page="menu">
+          <i data-lucide="utensils" class="w-4 h-4 text-cafe-400"></i>
+          <span>Manajemen Menu</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Footer sidebar: logout + dark mode -->
+    <div class="p-4 border-t border-white/10 space-y-2">
+      <!-- Toggle dark mode -->
+      <button onclick="toggleDark()"
+        class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-cafe-300 hover:bg-white/10 transition">
+        <i data-lucide="moon" class="w-4 h-4"></i>
+        <span id="darkLabel">Mode Gelap</span>
+      </button>
+      <button onclick="doLogout()"
+        class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-red-400 hover:bg-red-900/30 transition">
+        <i data-lucide="log-out" class="w-4 h-4"></i>
+        <span>Logout</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- KONTEN UTAMA -->
+  <main class="flex-1 ml-64 min-h-screen">
+    <!-- Topbar -->
+    <header class="bg-white dark:bg-gray-900 border-b border-gray-200 px-8 py-4 flex items-center justify-between sticky top-0 z-20 shadow-sm">
+      <div>
+        <h2 id="pageTitle" class="font-display text-xl text-espresso">Dashboard</h2>
+        <p id="pageSub" class="text-gray-400 text-xs"></p>
+      </div>
+      <!-- Alert stok rendah di topbar -->
+      <div id="alertBadge" class="hidden">
+        <button onclick="navigateTo('bahan')"
+          class="flex items-center gap-2 bg-red-50 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg text-sm hover:bg-red-100 transition">
+          <span class="w-2 h-2 bg-red-500 rounded-full badge-low"></span>
+          <span id="alertText">Stok rendah!</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Area konten (halaman-halaman) -->
+    <div class="p-8">
+
+      <!-- ====================================================
+           PAGE: DASHBOARD
+           ==================================================== -->
+      <div id="page-dashboard" class="page">
+        <!-- Stat cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+          <div class="card-hover bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-gray-500 text-xs font-medium uppercase tracking-wide">Transaksi Hari Ini</p>
+                <p id="d-trx" class="font-display text-3xl text-espresso mt-1">—</p>
+              </div>
+              <div class="w-10 h-10 bg-cafe-100 rounded-lg flex items-center justify-center">
+                <i data-lucide="receipt" class="w-5 h-5 text-cafe-600"></i>
+              </div>
+            </div>
+          </div>
+          <div class="card-hover bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-gray-500 text-xs font-medium uppercase tracking-wide">Pendapatan Hari Ini</p>
+                <p id="d-pendapatan" class="font-display text-2xl text-espresso mt-1">—</p>
+              </div>
+              <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                <i data-lucide="banknote" class="w-5 h-5 text-green-600"></i>
+              </div>
+            </div>
+          </div>
+          <div class="card-hover bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-gray-500 text-xs font-medium uppercase tracking-wide">Total Menu</p>
+                <p id="d-menu" class="font-display text-3xl text-espresso mt-1">—</p>
+              </div>
+              <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                <i data-lucide="utensils" class="w-5 h-5 text-blue-600"></i>
+              </div>
+            </div>
+          </div>
+          <div class="card-hover bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-gray-500 text-xs font-medium uppercase tracking-wide">Stok Rendah</p>
+                <p id="d-stok" class="font-display text-3xl text-espresso mt-1">—</p>
+              </div>
+              <div class="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center">
+                <i data-lucide="alert-triangle" class="w-5 h-5 text-red-500"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chart + terlaris -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white rounded-xl border border-gray-100 shadow-sm p-6">
+            <h3 class="font-semibold text-gray-700 mb-4">Pendapatan 7 Hari Terakhir</h3>
+            <canvas id="chartPendapatan" height="200"></canvas>
+          </div>
+          <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
+            <h3 class="font-semibold text-gray-700 mb-4">Menu Terlaris Hari Ini</h3>
+            <div id="menuTerlaris" class="space-y-3">
+              <p class="text-gray-400 text-sm">Belum ada data</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ====================================================
+           PAGE: KASIR / TRANSAKSI
+           ==================================================== -->
+      <div id="page-kasir" class="page">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Panel kiri: pilih menu -->
+          <div class="lg:col-span-2">
+            <!-- Filter kategori -->
+            <div class="flex gap-2 mb-4 flex-wrap" id="kategoriFilter">
+              <button onclick="filterKategori('Semua')" class="filter-btn active-filter px-4 py-1.5 rounded-full text-sm font-medium bg-cafe-600 text-white">Semua</button>
+              <button onclick="filterKategori('Minuman')" class="filter-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white border border-gray-200 text-gray-600 hover:bg-cafe-50">Minuman</button>
+              <button onclick="filterKategori('Makanan')" class="filter-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white border border-gray-200 text-gray-600 hover:bg-cafe-50">Makanan</button>
+              <button onclick="filterKategori('Snack')" class="filter-btn px-4 py-1.5 rounded-full text-sm font-medium bg-white border border-gray-200 text-gray-600 hover:bg-cafe-50">Snack</button>
+            </div>
+            <!-- Grid menu -->
+            <div id="menuGrid" class="grid grid-cols-2 md:grid-cols-3 gap-3"></div>
+          </div>
+
+          <!-- Panel kanan: keranjang -->
+          <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 h-fit sticky top-24">
+            <h3 class="font-display text-lg text-espresso mb-4 flex items-center gap-2">
+              <i data-lucide="shopping-cart" class="w-5 h-5 text-cafe-400"></i>
+              Pesanan
+            </h3>
+            <div id="keranjang" class="space-y-2 min-h-20 mb-4">
+              <p class="text-gray-400 text-sm text-center py-4">Pilih menu di sebelah kiri</p>
+            </div>
+            <div class="border-t border-gray-100 pt-4 space-y-3">
+              <div class="flex justify-between font-semibold text-espresso">
+                <span>Total</span>
+                <span id="totalHarga">Rp 0</span>
+              </div>
+              <select id="metodeBayar" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400">
+                <option value="cash">💵 Tunai</option>
+                <option value="qris">📱 QRIS</option>
+                <option value="transfer">🏦 Transfer</option>
+                <option value="debit">💳 Kartu Debit</option>
+              </select>
+              <textarea id="catatanTrx" placeholder="Catatan (opsional)..."
+                class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-cafe-400" rows="2"></textarea>
+              <button onclick="submitTransaksi()"
+                class="w-full bg-cafe-600 hover:bg-cafe-700 text-white font-semibold py-3 rounded-lg transition flex items-center justify-center gap-2">
+                <i data-lucide="check-circle" class="w-4 h-4"></i>
+                Proses Transaksi
+              </button>
+              <button onclick="clearKeranjang()"
+                class="w-full bg-gray-100 hover:bg-gray-200 text-gray-600 py-2 rounded-lg text-sm transition">
+                Bersihkan
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ====================================================
+           PAGE: RIWAYAT TRANSAKSI
+           ==================================================== -->
+      <div id="page-riwayat" class="page">
+        <!-- Filter tanggal -->
+        <div class="flex gap-3 mb-6 flex-wrap">
+          <div>
+            <label class="text-xs text-gray-500 block mb-1">Dari</label>
+            <input type="date" id="filterDari" class="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-500 block mb-1">Sampai</label>
+            <input type="date" id="filterSampai" class="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+          </div>
+          <div class="flex items-end">
+            <button onclick="loadRiwayat()" class="bg-cafe-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-cafe-700 transition">Filter</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-gray-600">
+              <tr>
+                <th class="text-left px-4 py-3">Kode</th>
+                <th class="text-left px-4 py-3">Kasir</th>
+                <th class="text-left px-4 py-3">Metode</th>
+                <th class="text-right px-4 py-3">Total</th>
+                <th class="text-left px-4 py-3">Waktu</th>
+                <th class="px-4 py-3"></th>
+              </tr>
+            </thead>
+            <tbody id="riwayatTable">
+              <tr><td colspan="6" class="text-center py-8 text-gray-400">Memuat data...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ====================================================
+           PAGE: BAHAN BAKU
+           ==================================================== -->
+      <div id="page-bahan" class="page">
+        <div class="flex items-center justify-between mb-6">
+          <div></div>
+          <button onclick="openModal('modalBahan')"
+            class="bg-cafe-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-cafe-700 transition flex items-center gap-2">
+            <i data-lucide="plus" class="w-4 h-4"></i> Tambah Bahan
+          </button>
+        </div>
+
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-gray-600">
+              <tr>
+                <th class="text-left px-4 py-3">Kode</th>
+                <th class="text-left px-4 py-3">Nama Bahan</th>
+                <th class="text-left px-4 py-3">Satuan</th>
+                <th class="text-right px-4 py-3">Stok Sekarang</th>
+                <th class="text-right px-4 py-3">Stok Min.</th>
+                <th class="text-left px-4 py-3">Status</th>
+                <th class="px-4 py-3">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="bahanTable">
+              <tr><td colspan="7" class="text-center py-8 text-gray-400">Memuat data...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ====================================================
+           PAGE: STOK MASUK
+           ==================================================== -->
+      <div id="page-stokmasuk" class="page">
+        <!-- Form input stok masuk -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+          <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+            <h3 class="font-semibold text-gray-700 mb-4">Input Stok Masuk</h3>
+            <div class="space-y-3">
+              <div>
+                <label class="text-xs text-gray-500 block mb-1">Bahan Baku</label>
+                <select id="sm-bahan" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400"></select>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="text-xs text-gray-500 block mb-1">Jumlah</label>
+                  <input id="sm-jumlah" type="number" min="0" step="0.01" placeholder="0"
+                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+                </div>
+                <div>
+                  <label class="text-xs text-gray-500 block mb-1">Harga Satuan (Rp)</label>
+                  <input id="sm-harga" type="number" min="0" placeholder="0"
+                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+                </div>
+              </div>
+              <div>
+                <label class="text-xs text-gray-500 block mb-1">Supplier</label>
+                <input id="sm-supplier" type="text" placeholder="Nama supplier"
+                  class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+              </div>
+              <div>
+                <label class="text-xs text-gray-500 block mb-1">Catatan</label>
+                <input id="sm-catatan" type="text" placeholder="Opsional"
+                  class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+              </div>
+              <button onclick="submitStokMasuk()"
+                class="w-full bg-cafe-600 text-white py-2.5 rounded-lg font-medium hover:bg-cafe-700 transition">
+                Simpan Stok Masuk
+              </button>
+            </div>
+          </div>
+
+          <!-- Form stok keluar -->
+          <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+            <h3 class="font-semibold text-gray-700 mb-4">Stok Keluar Manual</h3>
+            <div class="space-y-3">
+              <div>
+                <label class="text-xs text-gray-500 block mb-1">Bahan Baku</label>
+                <select id="sk-bahan" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400"></select>
+              </div>
+              <div>
+                <label class="text-xs text-gray-500 block mb-1">Jumlah Keluar</label>
+                <input id="sk-jumlah" type="number" min="0" step="0.01" placeholder="0"
+                  class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+              </div>
+              <div>
+                <label class="text-xs text-gray-500 block mb-1">Keterangan</label>
+                <input id="sk-catatan" type="text" placeholder="Alasan pengeluaran stok"
+                  class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+              </div>
+              <button onclick="submitStokKeluar()"
+                class="w-full bg-red-500 text-white py-2.5 rounded-lg font-medium hover:bg-red-600 transition">
+                Simpan Stok Keluar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Riwayat stok masuk -->
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-gray-100">
+            <h3 class="font-semibold text-gray-700">Riwayat Stok Masuk</h3>
+          </div>
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-gray-600">
+              <tr>
+                <th class="text-left px-4 py-3">Bahan</th>
+                <th class="text-right px-4 py-3">Jumlah</th>
+                <th class="text-left px-4 py-3">Supplier</th>
+                <th class="text-left px-4 py-3">Petugas</th>
+                <th class="text-left px-4 py-3">Waktu</th>
+              </tr>
+            </thead>
+            <tbody id="stokMasukTable">
+              <tr><td colspan="5" class="text-center py-6 text-gray-400">Memuat...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ====================================================
+           PAGE: STOCK OPNAME
+           ==================================================== -->
+      <div id="page-opname" class="page">
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 mb-6">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="font-semibold text-gray-700">Form Stock Opname</h3>
+              <p class="text-gray-400 text-xs mt-0.5">Input stok fisik aktual, sistem akan menghitung selisih otomatis</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <input type="date" id="tglOpname"
+                class="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+              <button onclick="submitOpname()"
+                class="bg-cafe-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-cafe-700 transition flex items-center gap-2">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                Simpan Opname
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-gray-50 text-gray-600">
+                <tr>
+                  <th class="text-left px-4 py-3">Bahan Baku</th>
+                  <th class="text-left px-4 py-3">Satuan</th>
+                  <th class="text-right px-4 py-3">Stok Sistem</th>
+                  <th class="text-right px-4 py-3">Stok Fisik</th>
+                  <th class="text-right px-4 py-3">Selisih</th>
+                  <th class="text-left px-4 py-3">Keterangan</th>
+                </tr>
+              </thead>
+              <tbody id="opnameTable">
+                <tr><td colspan="6" class="text-center py-6 text-gray-400">Memuat data bahan baku...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Riwayat opname -->
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-gray-100">
+            <h3 class="font-semibold text-gray-700">Riwayat Stock Opname</h3>
+          </div>
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-gray-600">
+              <tr>
+                <th class="text-left px-4 py-3">Tanggal</th>
+                <th class="text-left px-4 py-3">Bahan</th>
+                <th class="text-right px-4 py-3">Sistem</th>
+                <th class="text-right px-4 py-3">Fisik</th>
+                <th class="text-right px-4 py-3">Selisih</th>
+                <th class="text-left px-4 py-3">Petugas</th>
+              </tr>
+            </thead>
+            <tbody id="riwayatOpnameTable">
+              <tr><td colspan="6" class="text-center py-6 text-gray-400">Memuat...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ====================================================
+           PAGE: MANAJEMEN MENU (Admin)
+           ==================================================== -->
+      <div id="page-menu" class="page">
+        <div class="flex items-center justify-between mb-6">
+          <div></div>
+          <button onclick="openModalMenu()"
+            class="bg-cafe-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-cafe-700 transition flex items-center gap-2">
+            <i data-lucide="plus" class="w-4 h-4"></i> Tambah Menu
+          </button>
+        </div>
+
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-gray-600">
+              <tr>
+                <th class="text-left px-4 py-3">Kode</th>
+                <th class="text-left px-4 py-3">Nama Menu</th>
+                <th class="text-left px-4 py-3">Kategori</th>
+                <th class="text-right px-4 py-3">Harga</th>
+                <th class="text-left px-4 py-3">Status</th>
+                <th class="px-4 py-3 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="menuAdminTable">
+              <tr><td colspan="6" class="text-center py-8 text-gray-400">Memuat data...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /konten -->
+  </main>
+</div><!-- /mainApp -->
+
+<!-- ============================================================
+     MODAL: TAMBAH/EDIT BAHAN BAKU
+     ============================================================ -->
+<div id="modalBahan" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md animate-slide-up">
+    <div class="flex items-center justify-between p-6 border-b border-gray-100">
+      <h3 class="font-display text-lg text-espresso" id="modalBahanTitle">Tambah Bahan Baku</h3>
+      <button onclick="closeModal('modalBahan')" class="text-gray-400 hover:text-gray-600">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div class="p-6 space-y-4">
+      <input type="hidden" id="bahan-id" />
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">Kode *</label>
+          <input id="bahan-kode" type="text" placeholder="BB001"
+            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+        </div>
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">Satuan *</label>
+          <select id="bahan-satuan" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400">
+            <option>gram</option><option>ml</option><option>liter</option>
+            <option>kg</option><option>pcs</option><option>bungkus</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">Nama Bahan *</label>
+        <input id="bahan-nama" type="text" placeholder="Nama bahan baku"
+          class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">Stok Awal</label>
+          <input id="bahan-stok" type="number" min="0" placeholder="0"
+            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+        </div>
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">Stok Minimum</label>
+          <input id="bahan-min" type="number" min="0" placeholder="10"
+            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">Harga Beli (Rp/satuan)</label>
+        <input id="bahan-harga" type="number" min="0" placeholder="0"
+          class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+      </div>
+      <button onclick="saveBahan()"
+        class="w-full bg-cafe-600 text-white py-2.5 rounded-lg font-medium hover:bg-cafe-700 transition">
+        Simpan
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MODAL: TAMBAH/EDIT MENU
+     ============================================================ -->
+<div id="modalMenu" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg animate-slide-up max-h-screen overflow-y-auto">
+    <div class="flex items-center justify-between p-6 border-b border-gray-100 sticky top-0 bg-white">
+      <h3 class="font-display text-lg text-espresso" id="modalMenuTitle">Tambah Menu</h3>
+      <button onclick="closeModal('modalMenu')" class="text-gray-400 hover:text-gray-600">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div class="p-6 space-y-4">
+      <input type="hidden" id="menu-id" />
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">Kode *</label>
+          <input id="menu-kode" type="text" placeholder="MN001"
+            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+        </div>
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">Kategori *</label>
+          <select id="menu-kategori" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400">
+            <option>Minuman</option><option>Makanan</option><option>Snack</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">Nama Menu *</label>
+        <input id="menu-nama" type="text" placeholder="Nama menu"
+          class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">Harga (Rp) *</label>
+        <input id="menu-harga" type="number" min="0" placeholder="0"
+          class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">Deskripsi</label>
+        <input id="menu-deskripsi" type="text" placeholder="Deskripsi singkat menu"
+          class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cafe-400" />
+      </div>
+
+      <!-- Resep bahan baku -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-xs text-gray-500 font-medium">Resep Bahan Baku</label>
+          <button onclick="tambahResepRow()" class="text-xs text-cafe-600 hover:underline">+ Tambah Bahan</button>
+        </div>
+        <div id="resepRows" class="space-y-2"></div>
+      </div>
+
+      <button onclick="saveMenu()"
+        class="w-full bg-cafe-600 text-white py-2.5 rounded-lg font-medium hover:bg-cafe-700 transition">
+        Simpan Menu
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MODAL: DETAIL TRANSAKSI
+     ============================================================ -->
+<div id="modalTrx" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md animate-slide-up">
+    <div class="flex items-center justify-between p-6 border-b border-gray-100">
+      <h3 class="font-display text-lg text-espresso">Detail Transaksi</h3>
+      <button onclick="closeModal('modalTrx')" class="text-gray-400 hover:text-gray-600">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div id="trxDetail" class="p-6"></div>
+  </div>
+</div>
+
+<!-- TOAST NOTIFIKASI -->
+<div id="toast" class="fixed bottom-6 right-6 z-50 hidden">
+  <div id="toastInner" class="px-5 py-3 rounded-xl shadow-lg text-white text-sm flex items-center gap-3 max-w-sm">
+    <i id="toastIcon" class="w-4 h-4"></i>
+    <span id="toastMsg"></span>
+  </div>
+</div>
+
+<!-- ============================================================
+     JAVASCRIPT UTAMA
+     ============================================================ -->
+<script src="/js/app.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,18 @@
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
+
+export default function AdminOrders() {
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900">Orders</h1>
+          <p className="text-slate-600 mt-1">View and manage all orders</p>
+        </div>
+      </div>
+      <div className="bg-white rounded-lg border border-slate-200 p-8 text-center">
+        <p className="text-slate-600">Orders management interface coming soon</p>
+      </div>
+    </div>
+  );
+}
